@@ -71,6 +71,7 @@ builder.Services.AddScoped<ILogoDevApiService, LogoDevApiService>();
 
 // views models
 builder.Services.AddScoped<CompteInvestissementViewModel>();
+builder.Services.AddScoped<CompteEpargneViewModel>();
 builder.Services.AddScoped<CompteCourantViewModel>();
 builder.Services.AddScoped<InscriptionViewModel>();
 builder.Services.AddScoped<PatrimoineViewModel>();

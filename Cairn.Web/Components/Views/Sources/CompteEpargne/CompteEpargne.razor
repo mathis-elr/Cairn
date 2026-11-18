@@ -1,5 +1,22 @@
-﻿<h3>CompteEpargne</h3>
+﻿@attribute [Authorize]
+@inject CompteEpargneViewModel CVM
+@inject NavigationManager Nav
+@inject IToastService TS
 
-@code {
+<div class="compte-epargne">
+    <_HeaderSideBar SourceSelectionne="@SourceSelectionne" />
 
+    <div class="content">
+
+    </div>
+</div>
+
+@code{
+    [Parameter] public required SourceDto SourceSelectionne { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        CVM.OnChange += StateHasChanged;
+        await CVM.StartLoadData(SourceSelectionne);
+    }
 }

@@ -1,6 +1,6 @@
 ﻿using Cairn.Domain.Enums;
 
-namespace Cairn.Web.Components.ViewsModels.Sources.CompteCourant
+namespace Cairn.Web.VMs
 {
     public class StatutParMoisVM
     {

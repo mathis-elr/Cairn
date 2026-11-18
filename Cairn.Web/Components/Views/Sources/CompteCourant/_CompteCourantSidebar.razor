@@ -1,21 +1,4 @@
-﻿<div class="header">
-    <div class="d-flex gap-2">
-        <div class="logo">
-            <img class="icon" src="@Model.CompteCourant.LogoUrl" />
-        </div>
-
-        <label>@Model.CompteCourant.NomCompte</label>
-
-        @* <div class="infos-synchro">
-            <img src="icons/@(CVM.BadgeSynchronisation).svg" />
-            <span class="gris">@CVM.StatusSynchronisation</span>
-            @if (CVM.CompteInvestissementCourant.StatutConnexion != StatutConnexion.Valide)
-            {
-                <button class="btn-submit" @onclick="() => { Nav.NavigateTo(CVM.UrlReconnectionPowens, forceLoad: true); }"><img src="icons/sync.svg" /></button>
-            }
-        </div> *@
-    </div>
-</div>
+﻿<_HeaderSideBar SourceSelectionne="@Model.CompteCourant" />
 
 <div class="un-mois recap @(Model.DateActive == null ? "active-recapitulatif-global " : "")"
      @onclick="Model.SetRecapGlobal">

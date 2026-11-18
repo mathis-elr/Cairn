@@ -1,6 +1,5 @@
 ﻿using Cairn.Application.DTO.FluxBancaires;
 using Cairn.Application.DTO.PositionsInvestissements;
-using Cairn.Application.Interfaces.APIs;
 using Cairn.Application.Interfaces.Services;
 using Cairn.Domain.Enums;
 using Cairn.Web.GestionSession;
@@ -10,15 +9,13 @@ namespace Cairn.Web.Components.ViewsModels.Sources.CompteInvestissement
 {
     public class CompteInvestissementViewModel(IPositionInvestissementService positionInvestissementService,
                                                ISynchronisationPowensService synchronisationPowensService,
-                                               IPowensApiService powensApiService,
                                                SessionService sessionService)
     {
         private readonly IPositionInvestissementService _positionInvestissementService = positionInvestissementService;
         private readonly ISynchronisationPowensService _synchronisationPowensService = synchronisationPowensService;
-        private readonly IPowensApiService _powensApiService = powensApiService;
         private readonly SessionService _sessionService = sessionService;
 
-        public SourceDto CompteInvestissementCourant { get; set; } = null!;
+        public SourceDto Source { get; set; } = null!;
 
         // USER CONNECTE
         public int IdUser { get; set; }
@@ -53,7 +50,7 @@ namespace Cairn.Web.Components.ViewsModels.Sources.CompteInvestissement
             {
                 await InitialiserSession();
 
-                CompteInvestissementCourant = sourceSelectionnee;
+                Source = sourceSelectionnee;
 
                 await LoadPositions();
                 await SetUrlReconnection();
@@ -67,7 +64,7 @@ namespace Cairn.Web.Components.ViewsModels.Sources.CompteInvestissement
 
         public void DeterminerStatutSynchronisation()
         {
-            var compte = CompteInvestissementCourant;
+            var compte = Source;
 
             if (!compte.DerniereSychro.HasValue)
             {
@@ -109,7 +106,7 @@ namespace Cairn.Web.Components.ViewsModels.Sources.CompteInvestissement
 
         private async Task SetUrlReconnection()
         {
-            UrlReconnectionPowens = await _synchronisationPowensService.GetUrlReconnexionPowens(IdUser, CompteInvestissementCourant.Id);
+            UrlReconnectionPowens = await _synchronisationPowensService.GetUrlReconnexionPowens(IdUser, Source.Id);
         }
 
         private async Task InitialiserSession()
@@ -120,7 +117,7 @@ namespace Cairn.Web.Components.ViewsModels.Sources.CompteInvestissement
 
         private async Task LoadPositions()
         {
-            PositionsInvestissement = await _positionInvestissementService.GetPositionsByCompte(CompteInvestissementCourant.Id);
+            PositionsInvestissement = await _positionInvestissementService.GetPositionsByCompte(Source.Id);
         }
     }
 }

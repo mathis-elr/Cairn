@@ -1,26 +1,24 @@
 ﻿using Cairn.Application.Interfaces.Services;
 using Cairn.Application.DTO.FluxBancaires;
-using Cairn.Application.Interfaces.APIs;
 using Cairn.Web.GestionSession;
 using Cairn.Domain.Enums;
 using Cairn.Application.DTO.MacroCategories;
 using Cairn.Application.DTO.MicroCategories;
+using Cairn.Web.VMs;
 
 namespace Cairn.Web.Components.ViewsModels.Sources.CompteCourant
 {
     public class CompteCourantViewModel(IMacroCategorieService macroCategorieService,
                                         IMicroCategorieService microCategorieService,
                                         IFluxBancaireService fluxBancaireService,
-                                        IPowensApiService powensApiService,
                                         SessionService sessionService)
     {
         private readonly IMacroCategorieService _macroCategorieService = macroCategorieService;
         private readonly IMicroCategorieService _microCategorieService = microCategorieService;
         private readonly IFluxBancaireService _fluxBancaireService = fluxBancaireService;
-        private readonly IPowensApiService _powensApiService = powensApiService;
         private readonly SessionService _sessionService = sessionService;
 
-        public SourceDto CompteCourant { get; set; } = null!;
+        public SourceDto Source { get; set; } = null!;
 
         // USER CONNECTE
         public int IdUser { get; set; }
@@ -98,7 +96,7 @@ namespace Cairn.Web.Components.ViewsModels.Sources.CompteCourant
             {
                 await InitialiserSession();
 
-                CompteCourant = sourceSelectionnee;
+                Source = sourceSelectionnee;
 
                 await Task.WhenAll(
                     LoadFluxCompte(),
@@ -202,7 +200,7 @@ namespace Cairn.Web.Components.ViewsModels.Sources.CompteCourant
 
         private async Task LoadFluxCompte()
         {
-            FluxCompte = await _fluxBancaireService.GetFluxByCompteId(CompteCourant.Id);
+            FluxCompte = await _fluxBancaireService.GetFluxByCompteId(Source.Id);
         }
 
         private async Task LoadMicroCategories()
@@ -217,7 +215,7 @@ namespace Cairn.Web.Components.ViewsModels.Sources.CompteCourant
 
         private async Task LoadBudgetParCategorie()
         {
-            BudgetLineCharts = await _fluxBancaireService.GetBudgetMensuelByMacroCategorie(CompteCourant.Id);
+            BudgetLineCharts = await _fluxBancaireService.GetBudgetMensuelByMacroCategorie(Source.Id);
         }
 
         //private async Task RafraichirGraphique()

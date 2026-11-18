@@ -1,0 +1,23 @@
+﻿<div class="header">
+    <div class="d-flex gap-2">
+        <div class="logo">
+            <img class="icon" src="@SourceSelectionne.LogoUrl" />
+        </div>
+
+        <label>@SourceSelectionne.NomCompte</label>
+
+        @* <div class="infos-synchro">
+            <img src="icons/@(CVM.BadgeSynchronisation).svg" />
+            <span class="gris">@CVM.StatusSynchronisation</span>
+            @if (CVM.CompteInvestissementCourant.StatutConnexion != StatutConnexion.Valide)
+            {
+                <button class="btn-submit" @onclick="() => { Nav.NavigateTo(CVM.UrlReconnectionPowens, forceLoad: true); }"><img src="icons/sync.svg" /></button>
+            }
+        </div> *@
+    </div>
+</div>
+
+
+@code {
+    [Parameter] public required SourceDto SourceSelectionne { get; set; }
+}
