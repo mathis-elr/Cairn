@@ -3,6 +3,9 @@
     public class YahooFinanceApiOptions
     {
         public string BaseUri { get; set; } = string.Empty;
+
+        public string ChartEndPoint { get; set; } = string.Empty;
+
         public string SearchEndPoint { get; set; } = string.Empty;
     }
 }

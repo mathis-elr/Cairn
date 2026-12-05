@@ -1,5 +1,4 @@
 using Cairn.Application.DTO.YahooFinance;
-using Cairn.Domain.Enums;
 
 namespace Cairn.Application.Interfaces.APIs
 {
@@ -7,7 +6,7 @@ namespace Cairn.Application.Interfaces.APIs
     {
         Task<Dictionary<string, decimal>> GetPrixActuelAsync(IEnumerable<string> symboles);
 
-        Task<Dictionary<LapsTemps, decimal>> GetPrixHistorique(string ticker);
+        Task<IReadOnlyList<PointCoursDto>> GetHistoriqueQuotidienEnEurosAsync(string ticker, DateTime dateDebut);
 
         Task<YahooFinanceResultDto?> GetInfoActifYahoo(string? code, string libelle);
     }

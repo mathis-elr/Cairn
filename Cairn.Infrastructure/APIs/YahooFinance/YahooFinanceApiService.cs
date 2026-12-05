@@ -1,11 +1,10 @@
 ﻿using Cairn.Infrastructure.APIs.YahooFinance.Responses;
+using Cairn.Application.DTO.YahooFinance;
 using Cairn.Application.Interfaces.APIs;
-using Cairn.Domain.Enums;
 using Microsoft.Extensions.Options;
 using System.Net.Http.Json;
 using System.Text.Json;
 using YahooFinanceApi;
-using Cairn.Application.DTO.YahooFinance;
 
 namespace Cairn.Infrastructure.APIs.YahooFinance
 {
@@ -85,81 +84,57 @@ namespace Cairn.Infrastructure.APIs.YahooFinance
             return dictionnairePrix;
         }
 
-        // REVOIR ET REFACTORISER CETTE FONCTION POUR LA RENDRE UTILISABLE
-        public async Task<Dictionary<LapsTemps, decimal>> GetPrixHistorique(string ticker)
+        public async Task<IReadOnlyList<PointCoursDto>> GetHistoriqueQuotidienEnEurosAsync(string ticker, DateTime dateDebut)
         {
-            var dictionnairePrix = new Dictionary<LapsTemps, decimal>();
+            ArgumentException.ThrowIfNullOrWhiteSpace(ticker);
 
-            // On demande directement 1 an d'historique (range=1y) avec un intervalle d'un jour (1d)
-            string url = $"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?range=1y&interval=1d";
+            var (devise, cours) = await LireSerieQuotidienneYahooAsync(ticker, dateDebut);
 
-            try
+            if (cours.Count == 0)
+                return [];
+
+            if (devise == "EUR")
+                return cours.Select(p => new PointCoursDto { Date = p.DateUtc, Prix = p.Cloture }).ToArray();
+
+            if (devise != "USD")
+                throw new NotSupportedException($"Conversion en euros non prise en charge pour {ticker} : {devise ?? "devise inconnue"}.");
+
+            // EURUSD=X donne des dollars pour 1 euro : on divise donc le prix USD.
+            var (_, tauxBruts) = await LireSerieQuotidienneYahooAsync("EURUSD=X", dateDebut);
+
+            var taux = tauxBruts
+                .Where(p => p.Cloture > 0)
+                .Select(p => (Jour: DateOnly.FromDateTime(p.DateUtc), Valeur: p.Cloture))
+                .ToArray();
+
+            const int decalageMaxJours = 4; // Règle Cairn pour les trous courts du calendrier.
+            var points = new List<PointCoursDto>(cours.Count);
+            var indexTaux = -1;
+
+            foreach (var point in cours)
             {
-                using var httpClient = new HttpClient();
-                httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0");
+                var jour = DateOnly.FromDateTime(point.DateUtc);
 
-                using var response = await httpClient.GetAsync(url);
-                if (!response.IsSuccessStatusCode) return dictionnairePrix;
+                // Dernier taux du même jour UTC ou d'un jour antérieur.
+                while (indexTaux + 1 < taux.Length && taux[indexTaux + 1].Jour <= jour)
+                    indexTaux++;
 
-                // On parse le gros JSON de Yahoo
-                using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
-                var chart = doc.RootElement.GetProperty("chart");
+                if (indexTaux < 0 || jour.DayNumber - taux[indexTaux].Jour.DayNumber > decalageMaxJours)
+                    continue; // Aucun taux exploitable : on n'invente pas de cours en euros.
 
-                if (chart.TryGetProperty("result", out var resultList) && resultList.GetArrayLength() > 0)
-                {
-                    var firstResult = resultList[0];
-                    var historique = new List<(DateTime Date, decimal Price)>();
-
-                    if (firstResult.TryGetProperty("timestamp", out var timestamps))
-                    {
-                        var indicators = firstResult.GetProperty("indicators");
-                        var quote = indicators.GetProperty("quote");
-
-                        if (quote.GetArrayLength() > 0 && quote[0].TryGetProperty("close", out var closes))
-                        {
-                            for (int i = 0; i < timestamps.GetArrayLength(); i++)
-                            {
-                                if (i < closes.GetArrayLength() && closes[i].ValueKind != JsonValueKind.Null)
-                                {
-                                    var dateBougie = DateTimeOffset.FromUnixTimeSeconds(timestamps[i].GetInt64()).DateTime.Date;
-                                    historique.Add((dateBougie, closes[i].GetDecimal()));
-                                }
-                            }
-                        }
+                points.Add(
+                    new PointCoursDto 
+                    { 
+                        Date = point.DateUtc, 
+                        Prix = point.Cloture / taux[indexTaux].Valeur 
                     }
-
-                    foreach (LapsTemps periode in Enum.GetValues(typeof(LapsTemps)))
-                    {
-                        if (periode == LapsTemps.Tout) continue;
-
-                        DateTime dateCible = DateTime.UtcNow.AddDays(-(int)periode);
-
-                        if (historique.Any())
-                        {
-                            var proche = historique
-                                .OrderBy(x => Math.Abs((x.Date - dateCible).TotalDays))
-                                .FirstOrDefault();
-
-                            dictionnairePrix[periode] = proche.Price;
-                        }
-                        else
-                        {
-                            firstResult.TryGetProperty("meta", out var meta);
-                            dictionnairePrix[periode] = meta.TryGetProperty("regularMarketPrice", out var marketPrice) ? marketPrice.GetDecimal() : 0;
-                        }
-                    }
-                }
-
-
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Erreur Yahoo Chart pour {ticker}: {ex.Message}");
-                // En cas de pépin, on initialise à 0 pour ne pas faire crasher ton dashboard
-                foreach (LapsTemps p in Enum.GetValues(typeof(LapsTemps))) dictionnairePrix[p] = 0;
+                );
             }
 
-            return dictionnairePrix;
+            if (points.Count == 0)
+                throw new InvalidOperationException($"Aucun taux historique exploitable pour convertir {ticker} en euros.");
+
+            return points;
         }
 
         public async Task<YahooFinanceResultDto?> GetInfoActifYahoo(string? code, string libelle)
@@ -204,6 +179,56 @@ namespace Cairn.Infrastructure.APIs.YahooFinance
         private static bool EstEnEuros(string ticker)
         {
             return SuffixesEuro.Any(s => ticker.EndsWith(s, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private async Task<(string? Devise, List<(DateTime DateUtc, decimal Cloture)> Points)> LireSerieQuotidienneYahooAsync(string ticker, DateTime dateDebut)
+        {
+            var period1 = new DateTimeOffset(dateDebut.Date, TimeSpan.Zero).ToUnixTimeSeconds();
+            var period2 = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var interval = "1d"; // Quotidien
+
+            var url = _options.BaseUri + string.Format(_options.ChartEndPoint, Uri.EscapeDataString(ticker), period1, period2, interval);
+
+            using var response = await _httpClient.GetAsync(url);
+            response.EnsureSuccessStatusCode();
+
+            await using var stream = await response.Content.ReadAsStreamAsync();
+            using var document = await JsonDocument.ParseAsync(stream);
+            var chart = document.RootElement.GetProperty("chart");
+
+            if (chart.TryGetProperty("error", out var erreur) && erreur.ValueKind != JsonValueKind.Null)
+                throw new InvalidOperationException($"Erreur Yahoo Chart pour {ticker} : {erreur}");
+
+            var resultats = chart.GetProperty("result");
+            if (resultats.ValueKind == JsonValueKind.Null || resultats.GetArrayLength() == 0)
+                return (null, []);
+
+            var serie = resultats[0];
+            var meta = serie.GetProperty("meta");
+            var devise = meta.TryGetProperty("currency", out var currency)
+                ? currency.GetString()?.Trim().ToUpperInvariant()
+                : null;
+
+            if (!serie.TryGetProperty("timestamp", out var dates) || dates.ValueKind == JsonValueKind.Null)
+                return (devise, []);
+
+            var clotures = serie.GetProperty("indicators").GetProperty("quote")[0].GetProperty("close");
+            if (dates.GetArrayLength() != clotures.GetArrayLength())
+                throw new JsonException($"Dates et clôtures incohérentes pour {ticker}.");
+
+            var points = new List<(DateTime DateUtc, decimal Cloture)>(dates.GetArrayLength());
+
+            for (var i = 0; i < dates.GetArrayLength(); i++)
+            {
+                if (clotures[i].ValueKind == JsonValueKind.Null)
+                    continue;
+
+                var dateUtc = DateTimeOffset.FromUnixTimeSeconds(dates[i].GetInt64()).UtcDateTime;
+                points.Add((dateUtc, clotures[i].GetDecimal()));
+            }
+
+            points.Sort((a, b) => a.DateUtc.CompareTo(b.DateUtc));
+            return (devise, points);
         }
     }
 }
