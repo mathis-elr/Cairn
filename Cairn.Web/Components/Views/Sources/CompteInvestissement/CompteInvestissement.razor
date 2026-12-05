@@ -8,7 +8,11 @@
     <_HeaderSideBar SourceSelectionne="@SourceSelectionne" />
 
     <div class="content">
-
+        <div class="infos-synchro">
+            <img src="icons/@(CVM.BadgeSynchronisation).svg" />
+            <span class="gris">@CVM.StatusSynchronisation</span>
+            <button class="btn-submit" @onclick="() => { Nav.NavigateTo(CVM.UrlReconnectionPowens, forceLoad: true); }"><img src="icons/sync.svg" /></button>
+        </div>
     </div>
 </div>
 

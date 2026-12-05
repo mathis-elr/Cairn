@@ -9,7 +9,7 @@
         @switch (CVM.StatutMoisActif?.Statut)
         {
             case null:
-                <_CompteCourantRecap @key="CVM.CompteCourant.Id" Model="@CVM" />
+                <_CompteCourantRecap @key="CVM.Source.Id" Model="@CVM" />
                 break;
             case Statut.a_completer or Statut.edition:
                 <_CompteCourantEditionFluxMensuel Model="@CVM" />
